@@ -90,7 +90,7 @@ La lecture et l'écriture se font dans la transaction injectée (`BEGIN IMMEDIAT
 
 Chaque fichier utilise sa propre base temporaire. La persistance est vérifiée par une seconde connexion SQLite, indépendante de celle de l'API. Le conflit est simulé en injectant un faux repository.
 
-### Vérifications techniques (exécutées par l'IA)
+### Vérifications techniques 
 
 - `requests_TP.http` : les 28 requêtes ont été rejouées par un script sur un serveur réel et une base neuve ; chaque statut HTTP correspond à celui annoncé.
 - 14 altérations volontaires du code, sur une copie : toutes détectées par les nouveaux tests.
