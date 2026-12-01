@@ -13,6 +13,7 @@
 # Reporter ici l'id renvoyé par la création de commande.
 @commandeId = 1
 
+###
 # ============================================================
 # PRÉPARATION
 # ============================================================
@@ -42,6 +43,7 @@ Content-Type: application/json
 
 {"lignes":[{"platId":1,"quantite":1}]}
 
+###
 # ============================================================
 # B. FILE DE PRÉPARATION
 # ============================================================
@@ -53,10 +55,15 @@ Authorization: Bearer {{employeToken}}
 ### B2 — Sans token — 401
 GET {{base}}/api/commandes/a-preparer
 
+### B2 bis — Token invalide — 401
+GET {{base}}/api/commandes/a-preparer
+Authorization: Bearer FAUX
+
 ### B3 — Étudiant — 403
 GET {{base}}/api/commandes/a-preparer
 Authorization: Bearer {{etudiantToken}}
 
+###
 # ============================================================
 # A. CHANGEMENT DE STATUT — ERREURS (la commande reste en_attente)
 # ============================================================
@@ -137,11 +144,19 @@ Content-Type: application/json
 
 {"statut":"en_attente"}
 
+###
 # ============================================================
 # A. CHANGEMENT DE STATUT — SUCCÈS, PUIS RETOUR ET ÉTAT TERMINAL
 # ============================================================
 
 ### A12 — en_attente vers en_preparation — 200
+PATCH {{base}}/api/commandes/{{commandeId}}/statut
+Authorization: Bearer {{employeToken}}
+Content-Type: application/json
+
+{"statut":"en_preparation"}
+
+### A12 bis — Répétition de en_preparation — 409
 PATCH {{base}}/api/commandes/{{commandeId}}/statut
 Authorization: Bearer {{employeToken}}
 Content-Type: application/json

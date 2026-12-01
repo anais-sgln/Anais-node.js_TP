@@ -1,6 +1,6 @@
 # PauseDéj — J3 matin (architecture en classes du J2)
 
-État cible de fin de matinée, avant le TP autonome. Ce projet repart du véritable `nodejs_j2_final.zip` et reprend les fonctionnalités de la base J3 de référence. Aucun endpoint de changement de statut ni de file de préparation du TP n'est implémenté.
+Base de fin de matinée, complétée par le TP autonome. Ce projet repart du véritable `nodejs_j2_final.zip` et reprend les fonctionnalités de la base J3 de référence. Les deux routes du TP (changement de statut et file de préparation) y ont été ajoutées : voir `README_RENDU.md`. Le reste de ce document décrit la base du matin.
 
 ## Installation
 
@@ -72,10 +72,11 @@ Sans `STAFF_ROLE`, le script crée un employé. Utiliser d'autres mots de passe 
 | GET | /api/commandes | Employé ou admin |
 | POST | /api/commandes | Étudiant |
 | GET | /api/commandes/:id | Propriétaire ou personnel |
+| GET | /api/commandes/a-preparer | Employé ou admin (TP) |
+| PATCH | /api/commandes/:id/statut | Employé ou admin (TP) |
 
 ## Tests du matin
 
 `npm test` lance les tests du service commandes (SQLite réelle) et la recette HTTP d'authentification. Les tests emploient des bases temporaires distinctes et un port libre ; ils n'altèrent pas la base de travail. `node --test tests/commandes.test.js` lance uniquement la partie commandes.
 
-État de vérification lors de la préparation de cette archive : syntaxe JavaScript vérifiée ; initialisation SQLite et trois tests du service commandes exécutés avec succès. Les dépendances bcryptjs et jsonwebtoken n'ont pas pu être installées dans l'environnement de préparation (registre npm inaccessible) : la recette HTTP reste à exécuter après `npm install`. Le verrou npm du J2 a été retiré car les dépendances ont changé ; `npm install` recréera `package-lock.json`. Les limites de sécurité de l'exemple pédagogique demeurent (HTTPS, limitation de débit, rotation/révocation des jetons, etc.).
-# Anais-node.js_TP
+Les limites de sécurité de l'exemple pédagogique demeurent (HTTPS, limitation de débit, rotation/révocation des jetons, etc.).

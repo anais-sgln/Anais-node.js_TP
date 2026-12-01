@@ -1,6 +1,6 @@
 # PauseDéj : rendu du TP J3 (parcours de préparation)
 
-**Auteur :** À COMPLÉTER (NOM Prénom)
+**Auteur :** Seghilani Anais
 
 Deux routes ajoutées à l'API existante, réservées aux employés et aux administrateurs :
 
@@ -11,7 +11,7 @@ Deux routes ajoutées à l'API existante, réservées aux employés et aux admin
 
 ## 1. Installation et lancement
 
-Développé et testé avec Node 24. Depuis le dossier qui contient `package.json` (PowerShell) :
+Node 22 minimum (exigé par `better-sqlite3`), testé avec Node 24.19. Depuis le dossier qui contient `package.json` (PowerShell) :
 
 ```powershell
 npm install
@@ -76,11 +76,31 @@ La lecture et l'écriture se font dans la transaction injectée (`BEGIN IMMEDIAT
 
 `/a-preparer` est déclarée avant `/:id`, sinon Express prendrait « a-preparer » pour un identifiant. Le tri est fait par SQL et le format vient de `getOneById`, commun aux autres routes.
 
-### Tests
+## 3. Tests et vérifications
 
-`tests/statut-commandes.test.js` contient 21 tests, dont les quatre obligatoires, préfixés « Obligatoire ». La persistance est vérifiée par une seconde connexion SQLite, indépendante de celle de l'API. Le conflit est simulé en injectant un faux repository.
+### Tests automatisés
 
-## 3. Difficultés rencontrées
+`npm test` exécute **25 tests** (25 réussis, 0 échec) :
+
+| Fichier | Tests | Contenu |
+|---|---|---|
+| `tests/statut-commandes.test.js` | 21 | Ajoutés pour ce TP, dont les quatre obligatoires, préfixés « Obligatoire » |
+| `tests/commandes.test.js` | 3 | Existants, inchangés : commandes et stock |
+| `tests/auth-http.test.js` | 1 | Existant, inchangé : recette HTTP du matin |
+
+Chaque fichier utilise sa propre base temporaire. La persistance est vérifiée par une seconde connexion SQLite, indépendante de celle de l'API. Le conflit est simulé en injectant un faux repository.
+
+### Vérifications techniques (exécutées par l'IA)
+
+- `requests_TP.http` : les 28 requêtes ont été rejouées par un script sur un serveur réel et une base neuve ; chaque statut HTTP correspond à celui annoncé.
+- 14 altérations volontaires du code, sur une copie : toutes détectées par les nouveaux tests.
+- Installation sans lockfile, puis suite de tests, dans un dossier vide.
+
+### Vérifications manuelles
+
+Aucune exécution manuelle dans REST Client n'est déclarée dans ce rendu.
+
+## 4. Difficultés rencontrées
 
 Points délicats du sujet :
 
@@ -89,25 +109,25 @@ Points délicats du sujet :
 - la différence entre statut non autorisé (400) et transition interdite (409) ;
 - la reproduction d'un conflit de modification dans un test.
 
-À COMPLÉTER : difficultés personnelles et manière dont elles ont été résolues.
+Problème d'installation rencontré : avec npm 11.17 sous Windows, `npm ci` échoue avec un `package-lock.json`. npm lance alors `node-gyp rebuild` pour `better-sqlite3`, ce qui exige Python et des outils C++, alors que des binaires précompilés sont fournis. Le lockfile n'est donc pas livré, comme dans le projet d'origine : utiliser `npm install`. Si l'erreur apparaît malgré tout, supprimer `package-lock.json` et `node_modules`, puis relancer `npm install`.
 
-## 4. Limites
+## 5. Limites
 
 - Le JSON est lu avant l'authentification (ordre existant dans `server.js`) : un JSON mal formé sans token reçoit 400 et non 401.
 - Trois cas reçoivent un 500 générique, sans détail interne dans la réponse, car `errorHandler` n'a pas été modifié : une URL mal encodée (`/%ZZ/statut`), un charset inconnu et une base verrouillée plus de 5 secondes par un autre processus.
+- Sans lockfile, les versions exactes des dépendances peuvent évoluer dans les plages de `package.json`.
 - `statut` n'a pas de contrainte `CHECK` en base : la validation repose sur le service.
 - Une commande déjà `annulee` en base ne peut plus changer de statut par cette route.
 - La file n'est pas paginée et exécute plusieurs requêtes SQL par commande, comme `getAll`.
 - L'auteur et la date des changements de statut ne sont pas enregistrés.
 
-## 5. Usages de l'IA
+## 6. Usages de l'IA
 
 **Outil :** Claude Code (Anthropic), modèle Claude Opus 5.5.
 
 - **Analyse :** lecture du projet et de l'énoncé, diagnostic et plan fichier par fichier, validés avant toute modification.
 - **Code :** l'IA a écrit les ajouts du repository, du service, du controller et des routes.
-- **Tests et documents :** l'IA a écrit `tests/statut-commandes.test.js`, `requests_TP.http` et la base de ce README.
+- **Tests et documents :** l'IA a écrit `tests/statut-commandes.test.js`, `requests_TP.http` et ce README, mis à jour par l'IA à ma demande.
 - **Décision humaine :** l'IA proposait d'ignorer les propriétés supplémentaires du corps. J'ai demandé une validation stricte (400), conforme à l'énoncé.
-- **Vérifications exécutées par l'IA :** tests existants avant et après modification, suite complète, et 19 altérations volontaires du code sur une copie, toutes détectées par les nouveaux tests.
-
-À COMPLÉTER : vérifications faites personnellement (lecture du code, `npm test`, requêtes HTTP).
+- **Erreur de l'IA corrigée :** son plan prévoyait de livrer `package-lock.json`. Le test de réinstallation a échoué et le fichier a été retiré.
+- **Vérifications :** celles de la section 3 ont été exécutées par l'IA.
