@@ -24,6 +24,16 @@ export class CommandeRepo {
     return commandes.map((commande) => this.getOneById(commande.id));
   };
 
+  getAllByStatuts = (statuts) => {
+    // Un "?" par statut : les valeurs ne sont jamais concaténées au SQL.
+    const parametres = statuts.map(() => "?").join(", ");
+    const commandes = db
+      .prepare(`SELECT id FROM commandes WHERE statut IN (${parametres}) ORDER BY id ASC`)
+      .all(...statuts);
+
+    return commandes.map((commande) => this.getOneById(commande.id));
+  };
+
   getOneById = (id) => {
     const commande = db
       .prepare(
@@ -79,6 +89,20 @@ export class CommandeRepo {
       .run(commande.totalCentimes, commande.statut, commande.userId);
 
     return Number(result.lastInsertRowid);
+  };
+
+  updateStatut = (id, statutActuel, nouveauStatut) => {
+    // N'écrit que si le statut est toujours celui lu par le service.
+    const result = db
+      .prepare(
+        `
+      UPDATE commandes SET statut = ?
+      WHERE id = ? AND statut = ?
+    `,
+      )
+      .run(nouveauStatut, id, statutActuel);
+
+    return result.changes === 1;
   };
 
   storeLigne = (commandeId, ligne) => {

@@ -1,0 +1,189 @@
+# TP J3 — parcours de préparation (extension VS Code « REST Client »)
+#
+# Avant de commencer :
+#   1. npm run db:init, créer le compte employe@example.test
+#      (voir README_RENDU.md), puis npm run dev.
+#   2. COPIER ce fichier en requests.local.http (ignoré par Git) et coller
+#      les tokens uniquement dans cette copie. Ne jamais livrer de vrai token.
+#   3. Exécuter les requêtes de haut en bas.
+
+@base = http://localhost:3002
+@etudiantToken = COLLER_TOKEN_ETUDIANT
+@employeToken = COLLER_TOKEN_EMPLOYE
+# Reporter ici l'id renvoyé par la création de commande.
+@commandeId = 1
+
+# ============================================================
+# PRÉPARATION
+# ============================================================
+
+### P1 — Inscription de l'étudiante — 201 (409 si le compte existe déjà)
+POST {{base}}/api/auth/register
+Content-Type: application/json
+
+{"email":"alice@example.test","password":"MotDePasseDemo2026!"}
+
+### P2 — Connexion étudiante — 200, coller le token dans etudiantToken
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"email":"alice@example.test","password":"MotDePasseDemo2026!"}
+
+### P3 — Connexion employé — 200, coller le token dans employeToken
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"email":"employe@example.test","password":"MotDePasseDemo2026!"}
+
+### P4 — Création d'une commande — 201, reporter l'id dans commandeId
+POST {{base}}/api/commandes
+Authorization: Bearer {{etudiantToken}}
+Content-Type: application/json
+
+{"lignes":[{"platId":1,"quantite":1}]}
+
+# ============================================================
+# B. FILE DE PRÉPARATION
+# ============================================================
+
+### B1 — Personnel — 200, la commande en_attente est présente, ids croissants
+GET {{base}}/api/commandes/a-preparer
+Authorization: Bearer {{employeToken}}
+
+### B2 — Sans token — 401
+GET {{base}}/api/commandes/a-preparer
+
+### B3 — Étudiant — 403
+GET {{base}}/api/commandes/a-preparer
+Authorization: Bearer {{etudiantToken}}
+
+# ============================================================
+# A. CHANGEMENT DE STATUT — ERREURS (la commande reste en_attente)
+# ============================================================
+
+### A1 — Sans token — 401
+PATCH {{base}}/api/commandes/{{commandeId}}/statut
+Content-Type: application/json
+
+{"statut":"en_preparation"}
+
+### A2 — Token invalide — 401
+PATCH {{base}}/api/commandes/{{commandeId}}/statut
+Authorization: Bearer FAUX
+Content-Type: application/json
+
+{"statut":"en_preparation"}
+
+### A3 — Étudiant, même propriétaire de la commande — 403
+PATCH {{base}}/api/commandes/{{commandeId}}/statut
+Authorization: Bearer {{etudiantToken}}
+Content-Type: application/json
+
+{"statut":"en_preparation"}
+
+### A4 — Identifiant invalide — 400
+PATCH {{base}}/api/commandes/abc/statut
+Authorization: Bearer {{employeToken}}
+Content-Type: application/json
+
+{"statut":"en_preparation"}
+
+### A5 — Statut absent — 400
+PATCH {{base}}/api/commandes/{{commandeId}}/statut
+Authorization: Bearer {{employeToken}}
+Content-Type: application/json
+
+{}
+
+### A6 — Statut inconnu — 400
+PATCH {{base}}/api/commandes/{{commandeId}}/statut
+Authorization: Bearer {{employeToken}}
+Content-Type: application/json
+
+{"statut":"brulee"}
+
+### A7 — annulee, présente dans l'enum mais interdite ici — 400
+PATCH {{base}}/api/commandes/{{commandeId}}/statut
+Authorization: Bearer {{employeToken}}
+Content-Type: application/json
+
+{"statut":"annulee"}
+
+### A8 — Propriété supplémentaire — 400
+PATCH {{base}}/api/commandes/{{commandeId}}/statut
+Authorization: Bearer {{employeToken}}
+Content-Type: application/json
+
+{"statut":"en_preparation","userId":1}
+
+### A9 — Commande inconnue, données valides — 404
+PATCH {{base}}/api/commandes/999999/statut
+Authorization: Bearer {{employeToken}}
+Content-Type: application/json
+
+{"statut":"en_preparation"}
+
+### A10 — Saut d'étape en_attente vers prete — 409
+PATCH {{base}}/api/commandes/{{commandeId}}/statut
+Authorization: Bearer {{employeToken}}
+Content-Type: application/json
+
+{"statut":"prete"}
+
+### A11 — Répétition de en_attente — 409
+PATCH {{base}}/api/commandes/{{commandeId}}/statut
+Authorization: Bearer {{employeToken}}
+Content-Type: application/json
+
+{"statut":"en_attente"}
+
+# ============================================================
+# A. CHANGEMENT DE STATUT — SUCCÈS, PUIS RETOUR ET ÉTAT TERMINAL
+# ============================================================
+
+### A12 — en_attente vers en_preparation — 200
+PATCH {{base}}/api/commandes/{{commandeId}}/statut
+Authorization: Bearer {{employeToken}}
+Content-Type: application/json
+
+{"statut":"en_preparation"}
+
+### A13 — Persistance : relecture, statut en_preparation — 200
+GET {{base}}/api/commandes/{{commandeId}}
+Authorization: Bearer {{employeToken}}
+
+### B4 — La commande en_preparation est toujours dans la file — 200
+GET {{base}}/api/commandes/a-preparer
+Authorization: Bearer {{employeToken}}
+
+### A14 — Retour en arrière vers en_attente — 409
+PATCH {{base}}/api/commandes/{{commandeId}}/statut
+Authorization: Bearer {{employeToken}}
+Content-Type: application/json
+
+{"statut":"en_attente"}
+
+### A15 — en_preparation vers prete — 200
+PATCH {{base}}/api/commandes/{{commandeId}}/statut
+Authorization: Bearer {{employeToken}}
+Content-Type: application/json
+
+{"statut":"prete"}
+
+### B5 — La commande prete a quitté la file — 200, [] s'il n'y en a pas d'autre
+GET {{base}}/api/commandes/a-preparer
+Authorization: Bearer {{employeToken}}
+
+### A16 — prete vers livree — 200
+PATCH {{base}}/api/commandes/{{commandeId}}/statut
+Authorization: Bearer {{employeToken}}
+Content-Type: application/json
+
+{"statut":"livree"}
+
+### A17 — livree est terminal — 409
+PATCH {{base}}/api/commandes/{{commandeId}}/statut
+Authorization: Bearer {{employeToken}}
+Content-Type: application/json
+
+{"statut":"prete"}

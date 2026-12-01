@@ -2,6 +2,26 @@ import { HttpError } from "../errors/HttpError.js";
 import { Role } from "../enums/Role.js";
 import { StatutCommande } from "../enums/StatutCommande.js";
 
+// Chaque statut n'a qu'un seul successeur ; LIVREE n'en a pas (état terminal).
+const TRANSITIONS = Object.freeze({
+  [StatutCommande.EN_ATTENTE]: StatutCommande.EN_PREPARATION,
+  [StatutCommande.EN_PREPARATION]: StatutCommande.PRETE,
+  [StatutCommande.PRETE]: StatutCommande.LIVREE,
+});
+
+// ANNULEE existe dans l'enum mais ne fait pas partie de ce workflow.
+const STATUTS_WORKFLOW = Object.freeze([
+  StatutCommande.EN_ATTENTE,
+  StatutCommande.EN_PREPARATION,
+  StatutCommande.PRETE,
+  StatutCommande.LIVREE,
+]);
+
+const STATUTS_A_PREPARER = Object.freeze([
+  StatutCommande.EN_ATTENTE,
+  StatutCommande.EN_PREPARATION,
+]);
+
 export class CommandesService {
   constructor(repo, platsRepo, transaction) {
     this.repo = repo;
@@ -17,12 +37,22 @@ export class CommandesService {
     return this.repo.getAllByUserId(userId);
   };
 
-  getOneById = (rawId, user) => {
+  getAPreparer = () => {
+    return this.repo.getAllByStatuts(STATUTS_A_PREPARER);
+  };
+
+  validateId = (rawId) => {
     const id = Number(rawId);
 
     if (!Number.isSafeInteger(id) || id <= 0) {
       throw new HttpError(400, "Identifiant invalide");
     }
+
+    return id;
+  };
+
+  getOneById = (rawId, user) => {
+    const id = this.validateId(rawId);
 
     const commande = this.repo.getOneById(id);
 
@@ -36,6 +66,48 @@ export class CommandesService {
     }
 
     return commande;
+  };
+
+  validateStatut = (body) => {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      throw new HttpError(400, "Corps de requête invalide");
+    }
+
+    const proprietes = Object.keys(body);
+
+    if (proprietes.length !== 1 || proprietes[0] !== "statut") {
+      throw new HttpError(400, "Le corps doit contenir uniquement le statut");
+    }
+
+    if (!STATUTS_WORKFLOW.includes(body.statut)) {
+      throw new HttpError(400, "Statut non autorisé");
+    }
+
+    return body.statut;
+  };
+
+  changerStatut = (rawId, body) => {
+    // Données validées avant la lecture : 400 est prioritaire sur 404.
+    const id = this.validateId(rawId);
+    const nouveauStatut = this.validateStatut(body);
+
+    return this.transaction(() => {
+      const commande = this.repo.getOneById(id);
+
+      if (!commande) {
+        throw new HttpError(404, "Commande introuvable");
+      }
+
+      if (TRANSITIONS[commande.statut] !== nouveauStatut) {
+        throw new HttpError(409, "Transition de statut interdite");
+      }
+
+      if (!this.repo.updateStatut(id, commande.statut, nouveauStatut)) {
+        throw new HttpError(409, "La commande a été modifiée entre-temps");
+      }
+
+      return this.repo.getOneById(id);
+    });
   };
 
   validateLigne = (ligne) => {

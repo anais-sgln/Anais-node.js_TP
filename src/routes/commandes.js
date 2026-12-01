@@ -22,8 +22,10 @@ commandesRouter.use(authMiddleware.requireAuth);
 
 // Les routes statiques doivent précéder /:id.
 commandesRouter.get("/miennes", controller.getMiennes);
+commandesRouter.get("/a-preparer", authMiddleware.requireRole(Role.EMPLOYE, Role.ADMIN), controller.getAPreparer);
 commandesRouter.get("/", authMiddleware.requireRole(Role.EMPLOYE, Role.ADMIN), controller.getAll);
 commandesRouter.get("/:id", controller.getOneById);
 commandesRouter.post("/", authMiddleware.requireRole(Role.ETUDIANT), controller.createCommande);
+commandesRouter.patch("/:id/statut", authMiddleware.requireRole(Role.EMPLOYE, Role.ADMIN), controller.changerStatut);
 
 export default commandesRouter;
