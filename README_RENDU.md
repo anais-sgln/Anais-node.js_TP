@@ -14,7 +14,7 @@ Deux routes ajoutées à l'API existante, réservées aux employés et aux admin
 Node 22 minimum (exigé par `better-sqlite3`), testé avec Node 24.19. Depuis le dossier qui contient `package.json` (PowerShell) :
 
 ```powershell
-npm install
+npm install   # et non npm ci, voir section 4
 Copy-Item .env.example .env
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
@@ -32,7 +32,7 @@ npm run dev
 ```
 
 - **Tests automatisés :** `npm test`. Ni `.env` ni base à préparer : chaque fichier de test crée une base temporaire et la supprime.
-- **Tests manuels :** copier `requests_TP.http` en `requests.local.http` (ignoré par Git) et y coller les tokens.
+- **Tests manuels :** copier `requests_TP.http` en `requests.local.http` (ignoré par Git), y coller les tokens, puis exécuter les requêtes de haut en bas (REST Client).
 
 Les commandes pour Linux/macOS figurent dans `README.md`.
 
@@ -66,7 +66,7 @@ La table `TRANSITIONS` associe à chaque statut son unique successeur. Une seule
 
 - **Corps strict :** l'énoncé précise que le JSON contient uniquement le statut. Toute autre propriété est donc refusée.
 - **`en_attente` demandé : 409.** C'est un statut connu du workflow, mais aucune transition n'y mène.
-- **Ordre des contrôles :** 401, 403, 400, 404 puis 409. Un étudiant ne peut pas savoir si une commande existe.
+- **Ordre des contrôles (une fois le corps JSON lu, voir section 5) :** 401, 403, 400, 404 puis 409. Un étudiant ne peut pas savoir si une commande existe.
 
 ### Concurrence
 
@@ -98,7 +98,16 @@ Chaque fichier utilise sa propre base temporaire. La persistance est vérifiée 
 
 ### Vérifications manuelles
 
-Aucune exécution manuelle dans REST Client n'est déclarée dans ce rendu.
+Exécutées avec Thunder Client le 01/12/2026, sur le serveur local (`http://localhost:3002`) :
+
+| Requête | Cas | Obtenu |
+|---|---|---|
+| `GET /health` | Serveur démarré | 200 |
+| `GET /api/commandes` | Token refusé | 401 |
+| `POST /api/auth/login` | Connexion du compte admin | 200 |
+| `POST /api/auth/register` | E-mail déjà inscrit | 409 |
+
+Ces requêtes portent sur les routes existantes. Les deux routes du TP sont vérifiées par les tests automatisés et par le script qui rejoue `requests_TP.http`.
 
 ## 4. Difficultés rencontrées
 
@@ -109,14 +118,15 @@ Points délicats du sujet :
 - la différence entre statut non autorisé (400) et transition interdite (409) ;
 - la reproduction d'un conflit de modification dans un test.
 
-Problème d'installation rencontré : avec npm 11.17 sous Windows, `npm ci` échoue avec un `package-lock.json`. npm lance alors `node-gyp rebuild` pour `better-sqlite3`, ce qui exige Python et des outils C++, alors que des binaires précompilés sont fournis. Le lockfile n'est donc pas livré, comme dans le projet d'origine : utiliser `npm install`. Si l'erreur apparaît malgré tout, supprimer `package-lock.json` et `node_modules`, puis relancer `npm install`.
+Problème d'installation rencontré : avec npm 11.17 sous Windows, sans Python, `npm ci` et `npm install` échouent en présence du `package-lock.json` généré. npm lance alors `node-gyp rebuild` pour `better-sqlite3`, ce qui exige Python et des outils C++. Sans lockfile, `npm install` réussit. Le ZIP livré ne contient donc pas de lockfile ; s'il y en a un dans le dossier, supprimer `package-lock.json` et `node_modules`, puis relancer `npm install`.
 
 ## 5. Limites
 
-- Le JSON est lu avant l'authentification (ordre existant dans `server.js`) : un JSON mal formé sans token reçoit 400 et non 401.
-- Trois cas reçoivent un 500 générique, sans détail interne dans la réponse, car `errorHandler` n'a pas été modifié : une URL mal encodée (`/%ZZ/statut`), un charset inconnu et une base verrouillée plus de 5 secondes par un autre processus.
+- Le JSON est lu avant l'authentification (ordre existant dans `server.js`) : sans token, un JSON mal formé reçoit 400 et un corps de plus de 32 Kio reçoit 413, au lieu de 401.
+- Plusieurs cas reçoivent un 500 générique, sans détail interne dans la réponse, car `errorHandler` n'a pas été modifié : une URL mal encodée (`/%ZZ/statut`), un charset ou un `Content-Encoding` non pris en charge, un corps gzip corrompu et une base verrouillée plus de 5 secondes par un autre processus.
 - Sans lockfile, les versions exactes des dépendances peuvent évoluer dans les plages de `package.json`.
 - `statut` n'a pas de contrainte `CHECK` en base : la validation repose sur le service.
+- L'identifiant est converti par `Number` : `1e0` ou `0x1` désignent la commande 1.
 - Une commande déjà `annulee` en base ne peut plus changer de statut par cette route.
 - La file n'est pas paginée et exécute plusieurs requêtes SQL par commande, comme `getAll`.
 - L'auteur et la date des changements de statut ne sont pas enregistrés.
@@ -126,8 +136,8 @@ Problème d'installation rencontré : avec npm 11.17 sous Windows, `npm ci` éch
 **Outil :** Claude Code (Anthropic), modèle Claude Opus 5.5.
 
 - **Analyse :** lecture du projet et de l'énoncé, diagnostic et plan fichier par fichier, validés avant toute modification.
-- **Code :** l'IA a écrit les ajouts du repository, du service, du controller et des routes.
-- **Tests et documents :** l'IA a écrit `tests/statut-commandes.test.js`, `requests_TP.http` et ce README, mis à jour par l'IA à ma demande.
-- **Décision humaine :** l'IA proposait d'ignorer les propriétés supplémentaires du corps. J'ai demandé une validation stricte (400), conforme à l'énoncé.
-- **Erreur de l'IA corrigée :** son plan prévoyait de livrer `package-lock.json`. Le test de réinstallation a échoué et le fichier a été retiré.
-- **Vérifications :** celles de la section 3 ont été exécutées par l'IA.
+- **Code :** l'IA a écrit les ajouts du repository et du service.
+- **Tests et documents :** l'IA a écrit `tests/statut-commandes.test.js`, `requests_TP.http` et ce README, relu et corrigé par moi meme. 
+- **Décision humaine :** l'IA proposait d'ignorer les propriétés supplémentaires du corps. J'ai demandé une validation stricte (400).
+- **Erreur de l'IA corrigée :** son plan prévoyait de livrer `package-lock.json`. Le test de réinstallation a échoué et le fichier a été exclu du ZIP.
+
